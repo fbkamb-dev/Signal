@@ -1,0 +1,1252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SIGNAL</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SIGNAL">
+<meta name="theme-color" content="#080c10">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>
+  /* System font fallbacks - fully offline */
+  :root {
+    --font-mono: 'Courier New', 'Courier', monospace;
+    --font-display: 'Georgia', 'Impact', 'Arial Black', sans-serif;
+    --font-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+  }
+
+  :root {
+    --bg: #080c10;
+    --surface: #0d1219;
+    --surface2: #111820;
+    --border: #1e2d3d;
+    --accent: #00e5ff;
+    --accent2: #ff3d6e;
+    --accent3: #a8ff3e;
+    --accent4: #ffbe00;
+    --text: #c8d8e8;
+    --text-dim: #4a6070;
+    --glow: 0 0 20px rgba(0,229,255,0.3);
+    --glow2: 0 0 20px rgba(255,61,110,0.3);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    user-select: none;
+  }
+
+  /* Scanline overlay */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px);
+    pointer-events: none;
+    z-index: 1000;
+  }
+
+  /* SCREENS */
+  #screen-start, #screen-game, #screen-over {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  #screen-start { display: flex; }
+  #screen-game { display: none; }
+  #screen-over { display: none; }
+
+  /* ========== START SCREEN ========== */
+  .start-title {
+    font-family: 'Arial Black', 'Impact', sans-serif; text-transform: uppercase;
+    font-size: clamp(80px, 15vw, 180px);
+    letter-spacing: 0.15em;
+    color: var(--accent);
+    text-shadow: 0 0 40px rgba(0,229,255,0.6), 0 0 80px rgba(0,229,255,0.3);
+    line-height: 1;
+    animation: titlePulse 3s ease-in-out infinite;
+  }
+
+  @keyframes titlePulse {
+    0%, 100% { text-shadow: 0 0 40px rgba(0,229,255,0.6), 0 0 80px rgba(0,229,255,0.3); }
+    50% { text-shadow: 0 0 60px rgba(0,229,255,0.9), 0 0 120px rgba(0,229,255,0.5); }
+  }
+
+  .start-sub {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.3em;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    margin-top: 8px;
+    margin-bottom: 48px;
+  }
+
+  .start-rules {
+    max-width: 480px;
+    width: 90%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 28px;
+    margin-bottom: 36px;
+  }
+
+  .rule-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    margin-bottom: 16px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--text-dim);
+  }
+  .rule-row:last-child { margin-bottom: 0; }
+
+  .rule-icon {
+    font-family: 'Arial Black', 'Impact', sans-serif; text-transform: uppercase;
+    font-size: 20px;
+    color: var(--accent);
+    min-width: 28px;
+    line-height: 1.2;
+  }
+
+  .btn-start {
+    font-family: 'Arial Black', 'Impact', sans-serif; text-transform: uppercase;
+    font-size: 24px;
+    letter-spacing: 0.2em;
+    color: var(--bg);
+    background: var(--accent);
+    border: none;
+    padding: 16px 60px;
+    cursor: pointer;
+    border-radius: 2px;
+    transition: all 0.15s;
+    box-shadow: 0 0 30px rgba(0,229,255,0.4);
+  }
+  .btn-start:hover {
+    transform: scale(1.03);
+    box-shadow: 0 0 50px rgba(0,229,255,0.7);
+  }
+  .btn-start:active { transform: scale(0.98); }
+
+  /* ========== GAME SCREEN ========== */
+  #screen-game {
+    flex-direction: column;
+    padding: 0;
+    gap: 0;
+    justify-content: flex-start;
+  }
+
+  /* HUD BAR */
+  .hud {
+    width: 100%;
+    height: 48px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    padding: 0 10px;
+    gap: 10px;
+    flex-shrink: 0;
+    position: relative;
+    z-index: 10;
+    overflow: hidden;
+  }
+
+  .hud-label {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    letter-spacing: 0.3em;
+    color: var(--text-dim);
+    text-transform: uppercase;
+  }
+
+  .hud-val {
+    font-family: 'Arial Black', 'Impact', sans-serif; text-transform: uppercase;
+    font-size: clamp(18px, 4vw, 26px);
+    letter-spacing: 0.05em;
+    line-height: 1;
+  }
+
+  .hud-block { display: flex; flex-direction: column; gap: 1px; }
+
+  .hud-score .hud-val { color: var(--accent); }
+  .hud-lives .hud-val { color: var(--accent2); }
+  .hud-combo .hud-val { color: var(--accent3); }
+  .hud-wave .hud-val { color: var(--accent4); }
+
+  .hud-timer-wrap {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .hud-timer-bar {
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .hud-timer-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent3));
+    transition: width 0.1s linear;
+    border-radius: 2px;
+  }
+
+  .hud-timer-fill.urgent {
+    background: linear-gradient(90deg, var(--accent2), var(--accent4));
+    animation: timerPulse 0.3s ease-in-out infinite;
+  }
+
+  @keyframes timerPulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.6; }
+  }
+
+  /* GAME BODY */
+  .game-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    background: var(--border);
+    overflow: hidden;
+    min-height: 0;
+  }
+
+  /* Top row: grid + number judgment side by side */
+  .game-body-top {
+    flex: 1;
+    display: flex;
+    flex-direction: row;
+    gap: 1px;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .panel {
+    background: var(--bg);
+    overflow: hidden;
+    position: relative;
+  }
+
+  /* ====== PANEL 1: GRID MEMORY ====== */
+  #panel-grid {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 36px 12px 12px;
+  }
+
+  .panel-title {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    letter-spacing: 0.3em;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    position: absolute;
+    top: 12px;
+    left: 16px;
+  }
+
+  .grid-task {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    margin-top: 0;
+    overflow: auto;
+  }
+
+  .grid-instruction {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-dim);
+    letter-spacing: 0.1em;
+    text-align: center;
+    min-height: 18px;
+  }
+
+  .grid-instruction.flash-green { color: var(--accent3); }
+  .grid-instruction.flash-red { color: var(--accent2); }
+
+  .cell-grid {
+    display: grid;
+    gap: 5px;
+  }
+
+  .cell {
+    width: clamp(36px, 8vw, 48px);
+    height: clamp(36px, 8vw, 48px);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    cursor: pointer;
+    transition: all 0.12s;
+    position: relative;
+    background: var(--surface);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: clamp(14px, 3vw, 18px);
+  }
+
+  .cell:hover { border-color: var(--accent); background: var(--surface2); }
+  .cell.lit { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 12px rgba(0,229,255,0.5); }
+  .cell.lit-red { background: var(--accent2); border-color: var(--accent2); box-shadow: 0 0 12px rgba(255,61,110,0.5); }
+  .cell.lit-yellow { background: var(--accent4); border-color: var(--accent4); box-shadow: 0 0 12px rgba(255,190,0,0.5); }
+  .cell.selected { background: var(--surface2); border-color: var(--accent3); box-shadow: 0 0 8px rgba(168,255,62,0.4); }
+  .cell.correct-anim { animation: correctFlash 0.3s ease-out; }
+  .cell.wrong-anim { animation: wrongFlash 0.3s ease-out; }
+
+  @keyframes correctFlash {
+    0% { background: var(--accent3); box-shadow: 0 0 20px rgba(168,255,62,0.8); }
+    100% { background: var(--surface); }
+  }
+  @keyframes wrongFlash {
+    0% { background: var(--accent2); box-shadow: 0 0 20px rgba(255,61,110,0.8); }
+    100% { background: var(--surface); }
+  }
+
+  /* ====== PANEL 2: SEQUENCE ====== */
+  #panel-sequence {
+    width: 160px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 36px 12px 12px;
+    gap: 10px;
+    overflow: hidden;
+  }
+
+  .seq-display {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    position: relative;
+  }
+
+  .seq-number {
+    font-family: 'Arial Black', 'Impact', sans-serif; text-transform: uppercase;
+    font-size: 56px;
+    line-height: 1;
+    color: var(--accent4);
+    text-shadow: 0 0 30px rgba(255,190,0,0.5);
+    transition: all 0.1s;
+  }
+
+  .seq-number.flash { animation: seqFlash 0.2s ease-out; }
+  @keyframes seqFlash {
+    0% { transform: scale(1.3); opacity: 0.4; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+
+  .seq-task {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--text-dim);
+    letter-spacing: 0.15em;
+    text-align: center;
+  }
+
+  .seq-buttons {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .seq-btn {
+    font-family: 'Arial Black', 'Impact', sans-serif; text-transform: uppercase;
+    font-size: 18px;
+    letter-spacing: 0.1em;
+    padding: 10px 0;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+    border-radius: 2px;
+    transition: all 0.1s;
+  }
+  .seq-btn:hover { border-color: var(--accent4); color: var(--accent4); }
+  .seq-btn:active { transform: scale(0.96); }
+  .seq-btn.pressed-correct { background: var(--accent3); color: var(--bg); border-color: var(--accent3); }
+  .seq-btn.pressed-wrong { background: var(--accent2); color: var(--bg); border-color: var(--accent2); }
+
+  /* ====== PANEL 3: TICKER ====== */
+  #panel-ticker {
+    height: 160px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 8px 16px 8px;
+    gap: 6px;
+    overflow: hidden;
+  }
+
+  .ticker-top-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-shrink: 0;
+  }
+
+  .ticker-stream {
+    flex: 1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    overflow-y: auto;
+    align-content: flex-start;
+  }
+
+  .ticker-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    padding: 6px 10px;
+    flex-shrink: 0;
+    cursor: pointer;
+    transition: all 0.15s;
+    font-size: 13px;
+  }
+
+  .ticker-item:hover { border-color: var(--accent); }
+  .ticker-item.ticker-target {
+    border-color: var(--accent2);
+    animation: tickerPulse 0.8s ease-in-out infinite;
+  }
+
+  @keyframes tickerPulse {
+    0%, 100% { box-shadow: 0 0 0 rgba(255,61,110,0); }
+    50% { box-shadow: 0 0 12px rgba(255,61,110,0.5); }
+  }
+
+  .ticker-item.ticker-caught {
+    background: var(--accent3);
+    border-color: var(--accent3);
+    color: var(--bg);
+  }
+
+  .ticker-item.ticker-missed {
+    background: var(--accent2);
+    border-color: var(--accent2);
+    color: var(--bg);
+    opacity: 0.5;
+  }
+
+  .ticker-symbol { font-family: var(--font-mono); font-size: 11px; color: var(--text-dim); }
+  .ticker-val { font-family: 'Arial Black', 'Impact', sans-serif; text-transform: uppercase; font-size: 20px; letter-spacing: 0.05em; }
+  .ticker-val.up { color: var(--accent3); }
+  .ticker-val.down { color: var(--accent2); }
+
+  .ticker-target-label {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    color: var(--text-dim);
+    letter-spacing: 0.2em;
+  }
+
+  .ticker-target-val {
+    font-family: 'Arial Black', 'Impact', sans-serif; text-transform: uppercase;
+    font-size: 20px;
+    color: var(--accent2);
+  }
+
+  /* ====== FEEDBACK TOASTS ====== */
+  #toasts {
+    position: fixed;
+    top: 60px;
+    right: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    pointer-events: none;
+    z-index: 500;
+  }
+
+  .toast {
+    font-family: 'Arial Black', 'Impact', sans-serif; text-transform: uppercase;
+    font-size: 18px;
+    letter-spacing: 0.1em;
+    padding: 6px 14px;
+    border-radius: 2px;
+    animation: toastAnim 1.2s ease-out forwards;
+  }
+  .toast.good { background: var(--accent3); color: var(--bg); }
+  .toast.bad { background: var(--accent2); color: var(--bg); }
+  .toast.bonus { background: var(--accent4); color: var(--bg); }
+
+  @keyframes toastAnim {
+    0% { opacity: 0; transform: translateX(20px); }
+    15% { opacity: 1; transform: translateX(0); }
+    70% { opacity: 1; transform: translateX(0); }
+    100% { opacity: 0; transform: translateY(-10px); }
+  }
+
+  /* ====== WAVE FLASH ====== */
+  #wave-flash {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0,0,0,0.85);
+    z-index: 900;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  #wave-flash.show { opacity: 1; }
+
+  .wave-text {
+    font-family: 'Arial Black', 'Impact', sans-serif; text-transform: uppercase;
+    font-size: clamp(60px, 12vw, 120px);
+    letter-spacing: 0.2em;
+    color: var(--accent4);
+    text-shadow: 0 0 60px rgba(255,190,0,0.8);
+  }
+
+  /* ====== GAME OVER ====== */
+  #screen-over {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .over-title {
+    font-family: 'Arial Black', 'Impact', sans-serif; text-transform: uppercase;
+    font-size: clamp(60px, 12vw, 120px);
+    color: var(--accent2);
+    text-shadow: 0 0 40px rgba(255,61,110,0.5);
+    letter-spacing: 0.2em;
+  }
+
+  .over-score {
+    font-family: 'Arial Black', 'Impact', sans-serif; text-transform: uppercase;
+    font-size: 52px;
+    color: var(--accent);
+    text-shadow: var(--glow);
+    letter-spacing: 0.1em;
+    margin: 8px 0;
+  }
+
+  .over-stats {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 20px 32px;
+    display: flex;
+    gap: 32px;
+    margin: 16px 0 24px;
+  }
+
+  .stat-block { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .stat-val { font-family: 'Arial Black', 'Impact', sans-serif; text-transform: uppercase; font-size: 36px; letter-spacing: 0.05em; color: var(--text); }
+  .stat-lbl { font-family: var(--font-mono); font-size: 9px; color: var(--text-dim); letter-spacing: 0.2em; }
+
+  .btn-restart {
+    font-family: 'Arial Black', 'Impact', sans-serif; text-transform: uppercase;
+    font-size: 22px;
+    letter-spacing: 0.2em;
+    color: var(--bg);
+    background: var(--accent);
+    border: none;
+    padding: 14px 52px;
+    cursor: pointer;
+    border-radius: 2px;
+    transition: all 0.15s;
+    box-shadow: 0 0 30px rgba(0,229,255,0.4);
+  }
+  .btn-restart:hover { box-shadow: 0 0 50px rgba(0,229,255,0.7); transform: scale(1.03); }
+
+  /* Progress bar for combo */
+  .combo-pip {
+    display: inline-block;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    margin: 0 1px;
+  }
+
+  /* Misc */
+  .sep { width: 1px; height: 30px; background: var(--border); }
+</style>
+</head>
+<body>
+
+<!-- START -->
+<div id="screen-start">
+  <div class="start-title">SIGNAL</div>
+  <div class="start-sub">Default Mode Network Suppression Protocol</div>
+  <div class="start-rules">
+    <div class="rule-row">
+      <div class="rule-icon">01</div>
+      <div><strong style="color:var(--text)">Grid Memory</strong> — Watch the pattern flash. Reproduce it by clicking cells. Patterns grow longer each wave.</div>
+    </div>
+    <div class="rule-row">
+      <div class="rule-icon">02</div>
+      <div><strong style="color:var(--text)">Number Judgment</strong> — A number appears. Answer ODD or EVEN — but when the number is red, flip your answer.</div>
+    </div>
+    <div class="rule-row">
+      <div class="rule-icon">03</div>
+      <div><strong style="color:var(--text)">Anomaly Scan</strong> — A live ticker streams values. Tap any item matching the target. Miss it and lose a life.</div>
+    </div>
+    <div class="rule-row" style="margin-top:8px; padding-top:12px; border-top:1px solid var(--border)">
+      <div class="rule-icon" style="color:var(--accent2)">!</div>
+      <div style="color:var(--accent2)">All three tasks run simultaneously. You have 3 lives. Stay focused.</div>
+    </div>
+  </div>
+  <button class="btn-start" onclick="startGame()">BEGIN PROTOCOL</button>
+</div>
+
+<!-- GAME -->
+<div id="screen-game">
+  <div class="hud">
+    <div class="hud-block hud-score">
+      <div class="hud-label">Score</div>
+      <div class="hud-val" id="hud-score">0</div>
+    </div>
+    <div class="sep"></div>
+    <div class="hud-block hud-lives">
+      <div class="hud-label">Lives</div>
+      <div class="hud-val" id="hud-lives">♥♥♥</div>
+    </div>
+    <div class="sep"></div>
+    <div class="hud-block hud-combo">
+      <div class="hud-label">Combo</div>
+      <div class="hud-val" id="hud-combo">x1</div>
+    </div>
+    <div class="sep"></div>
+    <div class="hud-block hud-wave">
+      <div class="hud-label">Wave</div>
+      <div class="hud-val" id="hud-wave">1</div>
+    </div>
+    <div class="sep"></div>
+    <div class="hud-timer-wrap">
+      <div class="hud-label">Round Timer</div>
+      <div class="hud-timer-bar">
+        <div class="hud-timer-fill" id="hud-timer-fill" style="width:100%"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="game-body">
+    <div class="game-body-top">
+    <!-- Grid Memory -->
+    <div class="panel" id="panel-grid">
+      <div class="panel-title">01 · Grid Memory</div>
+      <div class="grid-task">
+        <div class="grid-instruction" id="grid-instruction">Prepare...</div>
+        <div class="cell-grid" id="cell-grid"></div>
+      </div>
+    </div>
+
+    <!-- Number Judgment -->
+    <div class="panel" id="panel-sequence">
+      <div class="panel-title">02 · Number Judgment</div>
+      <div class="seq-display">
+        <div class="seq-task" id="seq-task">Wait...</div>
+        <div class="seq-number" id="seq-number">—</div>
+      </div>
+      <div class="seq-buttons">
+        <button class="seq-btn" id="btn-odd" onclick="seqAnswer('odd')">ODD</button>
+        <button class="seq-btn" id="btn-even" onclick="seqAnswer('even')">EVEN</button>
+      </div>
+    </div>
+
+    </div><!-- end game-body-top -->
+    <!-- Ticker -->
+    <div class="panel" id="panel-ticker">
+      <div class="ticker-top-row">
+        <span style="font-family:'Space Mono',monospace;font-size:9px;letter-spacing:0.3em;color:var(--text-dim);text-transform:uppercase">03 · Anomaly Scan</span>
+        <div class="sep" style="height:20px"></div>
+        <div style="display:flex;flex-direction:column;gap:1px">
+          <div class="ticker-target-label">CATCH TARGET ▶</div>
+          <div class="ticker-target-val" id="ticker-target-display">—</div>
+        </div>
+      </div>
+      <div class="ticker-stream" id="ticker-stream"></div>
+    </div>
+  </div>
+</div>
+
+<!-- OVER -->
+<div id="screen-over">
+  <div class="over-title">SIGNAL LOST</div>
+  <div style="font-family:'Space Mono',monospace;font-size:11px;color:var(--text-dim);letter-spacing:0.2em">DMN OVERRIDE FAILED</div>
+  <div class="over-score" id="over-score">0</div>
+  <div class="over-stats">
+    <div class="stat-block">
+      <div class="stat-val" id="stat-wave">1</div>
+      <div class="stat-lbl">Wave Reached</div>
+    </div>
+    <div class="stat-block">
+      <div class="stat-val" id="stat-grid">0</div>
+      <div class="stat-lbl">Grid Correct</div>
+    </div>
+    <div class="stat-block">
+      <div class="stat-val" id="stat-seq">0</div>
+      <div class="stat-lbl">Judgments</div>
+    </div>
+    <div class="stat-block">
+      <div class="stat-val" id="stat-ticker">0</div>
+      <div class="stat-lbl">Anomalies</div>
+    </div>
+    <div class="stat-block">
+      <div class="stat-val" id="stat-combo">x1</div>
+      <div class="stat-lbl">Peak Combo</div>
+    </div>
+  </div>
+  <button class="btn-restart" onclick="restartGame()">RETRY PROTOCOL</button>
+</div>
+
+<!-- Wave Flash -->
+<div id="wave-flash">
+  <div class="wave-text" id="wave-flash-text">WAVE 1</div>
+</div>
+
+<!-- Toasts -->
+<div id="toasts"></div>
+
+<script>
+// ============================================================
+// SIGNAL — State
+// ============================================================
+let state = {
+  score: 0,
+  lives: 3,
+  combo: 1,
+  peakCombo: 1,
+  wave: 1,
+  running: false,
+
+  // Grid
+  gridSize: 3,
+  gridSequence: [],
+  gridUserSeq: [],
+  gridPhase: 'idle', // 'show' | 'input' | 'idle'
+  gridCorrect: 0,
+  gridTimer: null,
+
+  // Sequence
+  seqNum: null,
+  seqInverted: false,
+  seqAwaitingAnswer: false,
+  seqCorrect: 0,
+  seqTimer: null,
+  seqInterval: null,
+
+  // Ticker
+  tickerTarget: null,
+  tickerItems: [],
+  tickerTimer: null,
+  tickerInterval: null,
+  tickerCaught: 0,
+
+  // Round timer
+  roundDuration: 45000,
+  roundStart: 0,
+  roundTimer: null,
+};
+
+const SYMBOLS = ['BTC','ETH','SOL','ADA','DOT','LINK','AVAX','MATIC','UNI','ATOM'];
+const EMOJIS = ['⚡','🔥','💧','🌿','🎯','⚙️','🔮','💎','🌀','⚔️'];
+
+function rand(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
+function pick(arr) { return arr[rand(0, arr.length - 1)]; }
+
+// ============================================================
+// CORE
+// ============================================================
+function startGame() {
+  document.getElementById('screen-start').style.display = 'none';
+  document.getElementById('screen-game').style.display = 'flex';
+  initState();
+  showWaveFlash(() => {
+    startRound();
+  });
+}
+
+function restartGame() {
+  document.getElementById('screen-over').style.display = 'none';
+  document.getElementById('screen-game').style.display = 'flex';
+  initState();
+  showWaveFlash(() => { startRound(); });
+}
+
+function initState() {
+  state.score = 0; state.lives = 3; state.combo = 1; state.peakCombo = 1;
+  state.wave = 1; state.running = false;
+  state.gridCorrect = 0; state.seqCorrect = 0; state.tickerCaught = 0;
+  updateHUD();
+}
+
+function startRound() {
+  state.running = true;
+  state.roundStart = Date.now();
+
+  // Round duration decreases with wave
+  state.roundDuration = Math.max(20000, 45000 - (state.wave - 1) * 3000);
+
+  // Grid size increases
+  state.gridSize = Math.min(5, 3 + Math.floor((state.wave - 1) / 2));
+
+  buildGrid();
+  startGridTask();
+  startSeqTask();
+  startTickerTask();
+  startRoundTimer();
+}
+
+function endRound() {
+  if (!state.running) return;
+  state.running = false;
+  clearAllTimers();
+
+  state.wave++;
+  state.score += state.wave * 50; // Wave bonus
+  toast(`WAVE ${state.wave - 1} CLEARED +${(state.wave) * 50}`, 'bonus');
+  updateHUD();
+
+  showWaveFlash(() => {
+    startRound();
+  });
+}
+
+function loseLife(reason) {
+  state.lives--;
+  state.combo = 1;
+  updateHUD();
+  toast(reason || 'MISS -1 LIFE', 'bad');
+  flashBorder();
+  if (state.lives <= 0) gameOver();
+}
+
+function addScore(pts) {
+  const earned = pts * state.combo;
+  state.score += earned;
+  state.combo = Math.min(state.combo + 1, 8);
+  if (state.combo > state.peakCombo) state.peakCombo = state.combo;
+  updateHUD();
+  return earned;
+}
+
+function gameOver() {
+  state.running = false;
+  clearAllTimers();
+  document.getElementById('screen-game').style.display = 'none';
+  document.getElementById('screen-over').style.display = 'flex';
+  document.getElementById('over-score').textContent = state.score.toLocaleString();
+  document.getElementById('stat-wave').textContent = state.wave;
+  document.getElementById('stat-grid').textContent = state.gridCorrect;
+  document.getElementById('stat-seq').textContent = state.seqCorrect;
+  document.getElementById('stat-ticker').textContent = state.tickerCaught;
+  document.getElementById('stat-combo').textContent = 'x' + state.peakCombo;
+}
+
+function clearAllTimers() {
+  clearTimeout(state.gridTimer);
+  clearTimeout(state.seqTimer);
+  clearInterval(state.seqInterval);
+  clearTimeout(state.tickerTimer);
+  clearInterval(state.tickerInterval);
+  clearInterval(state.roundTimer);
+}
+
+// ============================================================
+// HUD
+// ============================================================
+function updateHUD() {
+  document.getElementById('hud-score').textContent = state.score.toLocaleString();
+  document.getElementById('hud-lives').textContent = '♥'.repeat(Math.max(0, state.lives)) + '♡'.repeat(Math.max(0, 3 - state.lives));
+  document.getElementById('hud-combo').textContent = 'x' + state.combo;
+  document.getElementById('hud-wave').textContent = state.wave;
+}
+
+function startRoundTimer() {
+  const fill = document.getElementById('hud-timer-fill');
+  clearInterval(state.roundTimer);
+  state.roundTimer = setInterval(() => {
+    if (!state.running) return;
+    const elapsed = Date.now() - state.roundStart;
+    const pct = Math.max(0, 1 - elapsed / state.roundDuration);
+    fill.style.width = (pct * 100) + '%';
+    fill.classList.toggle('urgent', pct < 0.2);
+    if (elapsed >= state.roundDuration) {
+      clearInterval(state.roundTimer);
+      endRound();
+    }
+  }, 100);
+}
+
+// ============================================================
+// GRID TASK
+// ============================================================
+function buildGrid() {
+  const grid = document.getElementById('cell-grid');
+  grid.innerHTML = '';
+  grid.style.gridTemplateColumns = `repeat(${state.gridSize}, 52px)`;
+  for (let i = 0; i < state.gridSize * state.gridSize; i++) {
+    const c = document.createElement('div');
+    c.className = 'cell';
+    c.dataset.i = i;
+    c.onclick = () => gridCellClick(i);
+    grid.appendChild(c);
+  }
+}
+
+function startGridTask() {
+  if (!state.running) return;
+  state.gridPhase = 'idle';
+  state.gridSequence = [];
+  state.gridUserSeq = [];
+
+  const seqLen = Math.min(3 + Math.floor((state.wave - 1) / 1.5), 8);
+
+  setGridInstruction('MEMORIZE SEQUENCE', '');
+  clearCells();
+
+  // Generate sequence
+  const used = new Set();
+  while (state.gridSequence.length < seqLen) {
+    const idx = rand(0, state.gridSize * state.gridSize - 1);
+    if (!used.has(idx)) { used.add(idx); state.gridSequence.push(idx); }
+  }
+
+  // Flash delay varies by wave (faster)
+  const flashDelay = Math.max(300, 700 - state.wave * 40);
+  const pauseBetween = Math.max(150, 350 - state.wave * 20);
+
+  state.gridPhase = 'show';
+  showGridSeq(0, flashDelay, pauseBetween);
+}
+
+function showGridSeq(idx, flashDelay, pauseBetween) {
+  if (!state.running) return;
+  if (idx >= state.gridSequence.length) {
+    // Done showing — wait then allow input
+    state.gridTimer = setTimeout(() => {
+      if (!state.running) return;
+      state.gridPhase = 'input';
+      state.gridUserSeq = [];
+      setGridInstruction(`REPRODUCE · 0/${state.gridSequence.length}`, '');
+    }, 400);
+    return;
+  }
+  const ci = state.gridSequence[idx];
+  const cell = getCells()[ci];
+  if (cell) {
+    cell.classList.add('lit');
+    state.gridTimer = setTimeout(() => {
+      if (cell) cell.classList.remove('lit');
+      state.gridTimer = setTimeout(() => {
+        showGridSeq(idx + 1, flashDelay, pauseBetween);
+      }, pauseBetween);
+    }, flashDelay);
+  }
+}
+
+function gridCellClick(i) {
+  if (!state.running || state.gridPhase !== 'input') return;
+  const cells = getCells();
+  const expected = state.gridSequence[state.gridUserSeq.length];
+
+  if (i === expected) {
+    cells[i].classList.add('selected');
+    state.gridUserSeq.push(i);
+    const pos = state.gridUserSeq.length;
+    setGridInstruction(`CORRECT · ${pos}/${state.gridSequence.length}`, 'flash-green');
+
+    if (state.gridUserSeq.length === state.gridSequence.length) {
+      // Sequence complete!
+      const earned = addScore(100 + state.gridSequence.length * 20);
+      state.gridCorrect++;
+      toast(`+${earned} GRID SEQUENCE`, 'good');
+      cells.forEach(c => { c.classList.add('correct-anim'); c.classList.remove('selected','lit'); });
+      state.gridPhase = 'idle';
+      state.gridTimer = setTimeout(() => {
+        clearCells();
+        state.gridTimer = setTimeout(() => startGridTask(), 600);
+      }, 400);
+    }
+  } else {
+    // Wrong cell
+    cells[i].classList.add('wrong-anim');
+    setTimeout(() => cells[i].classList.remove('wrong-anim'), 400);
+    loseLife('GRID ERROR');
+    setGridInstruction('WRONG CELL — RETRY', 'flash-red');
+    state.gridPhase = 'idle';
+    state.gridTimer = setTimeout(() => {
+      if (!state.running) return;
+      clearCells();
+      state.gridTimer = setTimeout(() => startGridTask(), 800);
+    }, 600);
+  }
+}
+
+function getCells() { return Array.from(document.getElementById('cell-grid').children); }
+function clearCells() { getCells().forEach(c => { c.className = 'cell'; }); }
+
+function setGridInstruction(text, cls) {
+  const el = document.getElementById('grid-instruction');
+  el.textContent = text;
+  el.className = 'grid-instruction ' + (cls || '');
+}
+
+// ============================================================
+// SEQUENCE TASK (Number Judgment)
+// ============================================================
+function startSeqTask() {
+  if (!state.running) return;
+  clearInterval(state.seqInterval);
+
+  const interval = Math.max(1500, 4000 - state.wave * 300);
+
+  nextSeqNumber();
+  state.seqInterval = setInterval(() => {
+    if (!state.running) return;
+    if (state.seqAwaitingAnswer) {
+      // Missed it
+      loseLife('JUDGMENT MISSED');
+      state.combo = Math.max(1, state.combo - 1);
+    }
+    nextSeqNumber();
+  }, interval);
+}
+
+function nextSeqNumber() {
+  if (!state.running) return;
+  state.seqNum = rand(1, 99);
+  state.seqInverted = Math.random() < 0.3; // 30% chance inverted
+  state.seqAwaitingAnswer = true;
+
+  const el = document.getElementById('seq-number');
+  el.textContent = state.seqNum;
+  el.style.color = state.seqInverted ? 'var(--accent2)' : 'var(--accent4)';
+  el.style.textShadow = state.seqInverted ? '0 0 30px rgba(255,61,110,0.5)' : '0 0 30px rgba(255,190,0,0.5)';
+  el.classList.remove('flash');
+  void el.offsetWidth;
+  el.classList.add('flash');
+
+  const task = state.seqInverted ? '⚠ INVERTED — FLIP ANSWER' : 'ODD or EVEN?';
+  document.getElementById('seq-task').textContent = task;
+  document.getElementById('seq-task').style.color = state.seqInverted ? 'var(--accent2)' : 'var(--text-dim)';
+}
+
+function seqAnswer(choice) {
+  if (!state.running || !state.seqAwaitingAnswer) return;
+  state.seqAwaitingAnswer = false;
+
+  const isOdd = state.seqNum % 2 !== 0;
+  let correct;
+
+  if (!state.seqInverted) {
+    correct = (choice === 'odd' && isOdd) || (choice === 'even' && !isOdd);
+  } else {
+    // Inverted: odd number = answer EVEN, even number = answer ODD
+    correct = (choice === 'even' && isOdd) || (choice === 'odd' && !isOdd);
+  }
+
+  const btnId = choice === 'odd' ? 'btn-odd' : 'btn-even';
+  const btn = document.getElementById(btnId);
+  btn.classList.add(correct ? 'pressed-correct' : 'pressed-wrong');
+  setTimeout(() => btn.classList.remove('pressed-correct', 'pressed-wrong'), 300);
+
+  if (correct) {
+    const earned = addScore(50);
+    state.seqCorrect++;
+    toast(`+${earned}`, 'good');
+  } else {
+    loseLife('WRONG JUDGMENT');
+  }
+}
+
+// ============================================================
+// TICKER TASK
+// ============================================================
+function startTickerTask() {
+  if (!state.running) return;
+  clearInterval(state.tickerInterval);
+
+  generateTickerTarget();
+  renderTickerItems();
+
+  const spawnInterval = Math.max(1200, 3500 - state.wave * 300);
+
+  state.tickerInterval = setInterval(() => {
+    if (!state.running) return;
+    spawnTickerItem();
+    pruneTickerItems();
+    renderTickerItems();
+  }, spawnInterval);
+}
+
+function generateTickerTarget() {
+  state.tickerTarget = {
+    value: rand(10, 99),
+    type: Math.random() < 0.5 ? 'gt' : 'lt', // greater than or less than
+  };
+  const display = state.tickerTarget.type === 'gt'
+    ? `> ${state.tickerTarget.value}`
+    : `< ${state.tickerTarget.value}`;
+  document.getElementById('ticker-target-display').textContent = display;
+  state.tickerItems = [];
+}
+
+function spawnTickerItem() {
+  // Decide if this item matches target (30% chance)
+  const isTarget = Math.random() < 0.3;
+  let val;
+  if (isTarget) {
+    if (state.tickerTarget.type === 'gt') val = rand(state.tickerTarget.value + 1, 99);
+    else val = rand(10, state.tickerTarget.value - 1);
+  } else {
+    if (state.tickerTarget.type === 'gt') val = rand(10, state.tickerTarget.value);
+    else val = rand(state.tickerTarget.value, 99);
+  }
+
+  state.tickerItems.push({
+    id: Date.now() + Math.random(),
+    symbol: pick(SYMBOLS),
+    emoji: pick(EMOJIS),
+    val,
+    isTarget,
+    status: 'live', // 'live' | 'caught' | 'missed' | 'expired'
+    born: Date.now(),
+    ttl: Math.max(4000, 7000 - state.wave * 400),
+  });
+}
+
+function pruneTickerItems() {
+  const now = Date.now();
+  state.tickerItems.forEach(item => {
+    if (item.status === 'live' && now - item.born > item.ttl) {
+      if (item.isTarget) {
+        loseLife('ANOMALY ESCAPED');
+      }
+      item.status = 'expired';
+    }
+  });
+  // Keep last 8 items
+  state.tickerItems = state.tickerItems.filter(i => i.status !== 'expired').slice(-8);
+}
+
+function renderTickerItems() {
+  const stream = document.getElementById('ticker-stream');
+  stream.innerHTML = '';
+  state.tickerItems.forEach(item => {
+    if (item.status === 'expired') return;
+    const el = document.createElement('div');
+    el.className = 'ticker-item';
+    if (item.isTarget && item.status === 'live') el.classList.add('ticker-target');
+    if (item.status === 'caught') el.classList.add('ticker-caught');
+    if (item.status === 'missed') el.classList.add('ticker-missed');
+
+    const up = item.val > 50;
+    el.innerHTML = `
+      <span style="font-size:16px">${item.emoji}</span>
+      <span class="ticker-symbol">${item.symbol}</span>
+      <span class="ticker-val ${up ? 'up' : 'down'}">${item.val}</span>
+    `;
+    el.onclick = () => tickerClick(item.id);
+    stream.appendChild(el);
+  });
+}
+
+function tickerClick(id) {
+  if (!state.running) return;
+  const item = state.tickerItems.find(i => i.id === id);
+  if (!item || item.status !== 'live') return;
+
+  if (item.isTarget) {
+    item.status = 'caught';
+    const earned = addScore(80);
+    state.tickerCaught++;
+    toast(`+${earned} ANOMALY CAUGHT`, 'good');
+  } else {
+    item.status = 'missed';
+    loseLife('FALSE POSITIVE');
+  }
+  renderTickerItems();
+}
+
+// ============================================================
+// WAVE FLASH
+// ============================================================
+function showWaveFlash(cb) {
+  const el = document.getElementById('wave-flash');
+  const txt = document.getElementById('wave-flash-text');
+  txt.textContent = state.wave === 1 ? 'WAVE 1 — ENGAGE' : `WAVE ${state.wave}`;
+  el.classList.add('show');
+  setTimeout(() => {
+    el.classList.remove('show');
+    setTimeout(cb, 300);
+  }, 1200);
+}
+
+// ============================================================
+// TOAST
+// ============================================================
+function toast(msg, type) {
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.textContent = msg;
+  document.getElementById('toasts').appendChild(el);
+  setTimeout(() => el.remove(), 1300);
+}
+
+// ============================================================
+// FLASH BORDER (damage feedback)
+// ============================================================
+function flashBorder() {
+  document.body.style.boxShadow = 'inset 0 0 60px rgba(255,61,110,0.4)';
+  setTimeout(() => document.body.style.boxShadow = '', 400);
+}
+
+// ============================================================
+// KEYBOARD SHORTCUTS
+// ============================================================
+document.addEventListener('keydown', e => {
+  if (!state.running) return;
+  if (e.key === 'ArrowLeft' || e.key === 'z' || e.key === 'Z') seqAnswer('odd');
+  if (e.key === 'ArrowRight' || e.key === 'x' || e.key === 'X') seqAnswer('even');
+});
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js')
+      .then(r => console.log('SW registered'))
+      .catch(e => console.log('SW failed:', e));
+  });
+}
+</script>
+</body>
+</html>
