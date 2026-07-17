@@ -2,20 +2,21 @@
   "name": "SIGNAL — DMN Protocol",
   "short_name": "SIGNAL",
   "description": "Information-dense cognitive game for Default Mode Network suppression",
-  "start_url": "/index.html",
+  "start_url": "/Signal/index.html",
+  "scope": "/Signal/",
   "display": "fullscreen",
   "orientation": "portrait",
   "background_color": "#080c10",
   "theme_color": "#080c10",
   "icons": [
     {
-      "src": "icon-192.png",
+      "src": "/Signal/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "icon-512.png",
+      "src": "/Signal/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
