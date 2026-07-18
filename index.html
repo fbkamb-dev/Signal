@@ -974,7 +974,14 @@ function showGridSeq(idx, flashDelay, pauseBetween) {
 }
 
 function gridCellClick(i) {
+  // Guard: only accept clicks during input phase with a valid sequence loaded
   if (!state.running || state.gridPhase !== 'input') return;
+  if (!state.gridSequence.length) return;
+  if (state.gridUserSeq.length >= state.gridSequence.length) return;
+
+  // Lock out further clicks immediately to prevent rapid-tap race conditions
+  state.gridPhase = 'locked';
+
   const cells = getCells();
   const expected = state.gridSequence[state.gridUserSeq.length];
 
@@ -982,27 +989,31 @@ function gridCellClick(i) {
     cells[i].classList.add('selected');
     state.gridUserSeq.push(i);
     const pos = state.gridUserSeq.length;
-    setGridInstruction(`CORRECT · ${pos}/${state.gridSequence.length}`, 'flash-green');
 
     if (state.gridUserSeq.length === state.gridSequence.length) {
-      // Sequence complete!
+      // Sequence complete — stay locked until next task starts
       const earned = addScore(100 + state.gridSequence.length * 20);
       state.gridCorrect++;
       toast(`+${earned} GRID SEQUENCE`, 'good');
+      setGridInstruction(`SEQUENCE COMPLETE`, 'flash-green');
       cells.forEach(c => { c.classList.add('correct-anim'); c.classList.remove('selected','lit'); });
-      state.gridPhase = 'idle';
+      clearTimeout(state.gridTimer);
       state.gridTimer = setTimeout(() => {
         clearCells();
         state.gridTimer = setTimeout(() => startGridTask(), 600);
       }, 400);
+    } else {
+      // More cells to tap — unlock for next tap
+      setGridInstruction(`CORRECT · ${pos}/${state.gridSequence.length}`, 'flash-green');
+      state.gridPhase = 'input';
     }
   } else {
-    // Wrong cell
+    // Wrong cell — stay locked until retry
     cells[i].classList.add('wrong-anim');
     setTimeout(() => cells[i].classList.remove('wrong-anim'), 400);
     loseLife('GRID ERROR');
     setGridInstruction('WRONG CELL — RETRY', 'flash-red');
-    state.gridPhase = 'idle';
+    clearTimeout(state.gridTimer);
     state.gridTimer = setTimeout(() => {
       if (!state.running) return;
       clearCells();
