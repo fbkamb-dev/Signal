@@ -974,17 +974,24 @@ function showGridSeq(idx, flashDelay, pauseBetween) {
 }
 
 function gridCellClick(i) {
+  // Guard: only accept clicks during input phase with a valid sequence loaded
   if (!state.running || state.gridPhase !== 'input') return;
   if (!state.gridSequence.length) return;
   if (state.gridUserSeq.length >= state.gridSequence.length) return;
+
+  // Lock out further clicks immediately to prevent rapid-tap race conditions
   state.gridPhase = 'locked';
+
   const cells = getCells();
   const expected = state.gridSequence[state.gridUserSeq.length];
+
   if (i === expected) {
     cells[i].classList.add('selected');
     state.gridUserSeq.push(i);
     const pos = state.gridUserSeq.length;
+
     if (state.gridUserSeq.length === state.gridSequence.length) {
+      // Sequence complete — stay locked until next task starts
       const earned = addScore(100 + state.gridSequence.length * 20);
       state.gridCorrect++;
       toast(`+${earned} GRID SEQUENCE`, 'good');
@@ -996,10 +1003,12 @@ function gridCellClick(i) {
         state.gridTimer = setTimeout(() => startGridTask(), 600);
       }, 400);
     } else {
+      // More cells to tap — unlock for next tap
       setGridInstruction(`CORRECT · ${pos}/${state.gridSequence.length}`, 'flash-green');
       state.gridPhase = 'input';
     }
   } else {
+    // Wrong cell — stay locked until retry
     cells[i].classList.add('wrong-anim');
     setTimeout(() => cells[i].classList.remove('wrong-anim'), 400);
     loseLife('GRID ERROR');
@@ -1012,7 +1021,6 @@ function gridCellClick(i) {
     }, 600);
   }
 }
-
 
 function getCells() { return Array.from(document.getElementById('cell-grid').children); }
 function clearCells() { getCells().forEach(c => { c.className = 'cell'; }); }
